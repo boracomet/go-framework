@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,8 +109,44 @@ func pageProps(p Page) Props {
 // collectStructProps adds a struct's exported fields to props, named as
 // their json tags name them, and the fields of an untagged embedded struct
 // as its own. Like encoding/json, it promotes the fields of an unexported
-// embedded struct, but not of a pointer to one.
+// embedded struct, but not of a pointer to one, and a field hides the fields
+// of the same name deeper inside embedded structs.
 func collectStructProps(props Props, v reflect.Value) {
+	fields := map[string][]structProp{}
+	gatherStructProps(fields, v, 0)
+	for name, candidates := range fields {
+		if prop, ok := dominant(candidates); ok && !prop.omit {
+			props[name] = prop.value
+		}
+	}
+}
+
+// A structProp is a field that may become a prop, depth embedded structs
+// down.
+type structProp struct {
+	value  any
+	depth  int
+	tagged bool
+	omit   bool
+}
+
+// dominant returns the field that encoding/json encodes among fields of one
+// name: the shallowest, or the tagged one of the shallowest. Fields that tie
+// hide each other.
+func dominant(candidates []structProp) (structProp, bool) {
+	depth := slices.MinFunc(candidates, func(a, b structProp) int { return a.depth - b.depth }).depth
+	candidates = slices.DeleteFunc(slices.Clone(candidates), func(c structProp) bool { return c.depth != depth })
+	if tagged := slices.DeleteFunc(slices.Clone(candidates), func(c structProp) bool { return !c.tagged }); len(tagged) > 0 {
+		candidates = tagged
+	}
+	if len(candidates) != 1 {
+		return structProp{}, false
+	}
+
+	return candidates[0], true
+}
+
+func gatherStructProps(fields map[string][]structProp, v reflect.Value, depth int) {
 	for f, fv := range v.Fields() {
 		tag := f.Tag.Get("json")
 		name, opts, _ := strings.Cut(tag, ",")
@@ -125,14 +162,14 @@ func collectStructProps(props Props, v reflect.Value) {
 				fv = fv.Elem()
 			}
 			if fv.Kind() == reflect.Struct {
-				collectStructProps(props, fv)
+				gatherStructProps(fields, fv, depth+1)
 				continue
 			}
 		}
-		if (strings.Contains(opts, "omitzero") || strings.Contains(opts, "omitempty")) && fv.IsZero() {
-			continue
-		}
-		props[cmp.Or(name, f.Name)] = fv.Interface()
+		// An omitted field still hides the deeper fields of its name.
+		omit := (strings.Contains(opts, "omitzero") || strings.Contains(opts, "omitempty")) && fv.IsZero()
+		key := cmp.Or(name, f.Name)
+		fields[key] = append(fields[key], structProp{value: fv.Interface(), depth: depth, tagged: name != "", omit: omit})
 	}
 }
 

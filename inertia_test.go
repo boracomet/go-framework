@@ -1106,6 +1106,37 @@ func TestInertiaOptionalPropsAndRenderPage(t *testing.T) {
 		AssertProp("comments", []string{"nice"})
 }
 
+// pageLayout gives pages a default title and description.
+type pageLayout struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+// settingsPage declares its own title and description, which hide the
+// layout's, as encoding/json hides them, wherever the layout is embedded.
+type settingsPage struct {
+	Title       string `json:"title"`
+	Description string `json:"description,omitzero"`
+	pageLayout
+}
+
+func (settingsPage) Component() string { return "Settings" }
+
+func TestRenderPageFieldsHideEmbeddedFieldsOfTheSameName(t *testing.T) {
+	page := settingsPage{Title: "Settings", pageLayout: pageLayout{Title: "Laravel", Description: "A web framework"}}
+	client := inertiaApp(t, inertiaOptions{routes: func(route *routing.Router, _ *config.Config) {
+		route.Get("/settings", func(*web.Request) *web.Response { return inertia.RenderPage(page) })
+	}})
+
+	encoded, err := json.Marshal(page)
+	if err != nil || string(encoded) != `{"title":"Settings"}` {
+		t.Fatalf("json.Marshal = %s, %v", encoded, err)
+	}
+	visit(client).Get("/settings").AssertOK().
+		AssertProp("title", "Settings").
+		AssertPropMissing("description")
+}
+
 func TestOncePropsRefreshConditionallyAndExpireAfterADuration(t *testing.T) {
 	now := time.Date(2026, time.December, 2, 10, 0, 0, 0, time.UTC)
 	fixed := now.Add(2 * time.Hour)
