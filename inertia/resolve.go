@@ -455,11 +455,19 @@ func mergeInto(target any, segments []string, value any) any {
 	return nested
 }
 
-// branch returns a copy of value to set nested props in when it is a map,
-// and an empty map when it isn't.
+// branch returns a copy of value to set nested props in when it is a map
+// with string keys, such as a map[string]bool, and an empty map when it
+// isn't.
 func branch(value any) map[string]any {
 	if m, ok := asMap(value); ok && m != nil {
 		return maps.Clone(m)
+	}
+	if m := reflect.ValueOf(value); m.Kind() == reflect.Map && m.Type().Key().Kind() == reflect.String {
+		copied := make(map[string]any, m.Len())
+		for entries := m.MapRange(); entries.Next(); {
+			copied[entries.Key().String()] = entries.Value().Interface()
+		}
+		return copied
 	}
 
 	return map[string]any{}

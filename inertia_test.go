@@ -229,6 +229,28 @@ func TestANestedPropJoinsASharedProp(t *testing.T) {
 	}
 }
 
+func TestANestedPropJoinsASharedTypedMap(t *testing.T) {
+	client := inertiaApp(t, inertiaOptions{
+		middleware: inertia.Middleware{Share: func(*web.Request) (inertia.Props, error) {
+			return inertia.Props{
+				"can": map[string]bool{"create": true},
+				"app": inertia.Lazy(func(context.Context) (map[string]string, error) {
+					return map[string]string{"name": "Laravel"}, nil
+				}),
+			}, nil
+		}},
+		routes: func(route *routing.Router, _ *config.Config) {
+			route.Get("/posts", func(*web.Request) *web.Response {
+				return inertia.Render("Posts/Index", inertia.Props{"can.delete": false, "app.locale": "en"})
+			})
+		},
+	})
+
+	visit(client).Get("/posts").AssertOK().
+		AssertProp("can", map[string]any{"create": true, "delete": false}).
+		AssertProp("app", map[string]any{"name": "Laravel", "locale": "en"})
+}
+
 func TestAnInertiaVisitReceivesThePageAsJSON(t *testing.T) {
 	client := inertiaApp(t, inertiaOptions{routes: func(route *routing.Router, _ *config.Config) {
 		route.Inertia("/about", "About")
