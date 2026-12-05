@@ -1090,6 +1090,40 @@ func TestTransformCleansQueryAndBodySeparately(t *testing.T) {
 		AssertJSON(map[string]any{"q": "shoes", "names": []string{"a", "b"}, "password": " secret "})
 }
 
+func TestATransformAddedWithinATimeoutKeepsTheEarlierTransforms(t *testing.T) {
+	type params struct {
+		Email string `json:"email"`
+	}
+	lowercase := web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		r.Transform(func(key string, value any) any {
+			if text, ok := value.(string); ok && key == "email" {
+				return strings.ToLower(text)
+			}
+
+			return value
+		})
+
+		return next(r)
+	})
+	route := web.Handler(func(r *web.Request) *web.Response {
+		return web.Text("ok")
+	}).Through(lowercase).Within(time.Second, errors.New("too slow"))
+	readsTheQueryAfterwards := web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		res := next(r)
+		query, err := r.Query[params]()
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		return res.WithHeader("X-Email", query.Email)
+	})
+
+	client(t, route.Through(middleware.TrimStrings{}, readsTheQueryAfterwards)).
+		Get("/?email=+Taylor@Laravel.com+").
+		AssertOK().
+		AssertHeader("X-Email", "taylor@laravel.com")
+}
+
 func TestTheQueryStringIsCleanedAndIgnoresTheBody(t *testing.T) {
 	type params struct {
 		Q      string `json:"q"`
