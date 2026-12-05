@@ -204,4 +204,10 @@ func TestDaysStartWhenDaylightSavingSkipsMidnight(t *testing.T) {
 	if got := (date.Date{Year: 2026, Month: time.March, Day: 29}).In(azores); date.Of(got) != (date.Date{Year: 2026, Month: time.March, Day: 29}) || got.Hour() != 1 {
 		t.Errorf("Date.In = %v, want 01:00 on March 29", got)
 	}
+
+	// March 31, 2024 was the last Sunday of March, so the Azores skipped its
+	// midnight.
+	if got := date.LastOfMonth(time.Date(2024, time.March, 10, 12, 0, 0, 0, azores)); got.Day() != 31 || got.Hour() != 23 {
+		t.Errorf("LastOfMonth = %v, want 23:59:59 on March 31", got)
+	}
 }

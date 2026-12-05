@@ -104,7 +104,7 @@ func FirstOfMonth(t time.Time) time.Time {
 func LastOfMonth(t time.Time) time.Time {
 	year, month, _ := t.Date()
 
-	return EndOfDay(time.Date(year, month+1, 0, 0, 0, 0, 0, t.Location()))
+	return time.Date(year, month+1, 0, 23, 59, 59, 999_999_999, t.Location())
 }
 
 // midnight returns the first instant of the date in loc. Where a daylight
