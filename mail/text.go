@@ -133,6 +133,9 @@ func (w *textWriter) link(n *html.Node) {
 func (w *textWriter) list(n *html.Node) {
 	var items []string
 	number := 0
+	if start, err := strconv.Atoi(strings.TrimSpace(attribute(n, "start"))); err == nil {
+		number = start - 1
+	}
 	for item := range n.ChildNodes() {
 		if item.Type != html.ElementNode || item.Data != "li" {
 			continue

@@ -476,6 +476,10 @@ func TestTheTextVersionFollowsTheHTMLStructure(t *testing.T) {
 				"<p>Line one<br>Line two</p><pre>  keep\n    this</pre><hr>",
 			"    Arriving Friday\n\n    Signed for\n\n- One\n- Two\n\n1. First\n2. Second\n   more\n\nLine one\nLine two\n\n  keep\n    this\n\n---",
 		},
+		"an ordered list counts from its start": {
+			`<ol start="3"><li>Third</li><li>Fourth</li></ol>`,
+			"3. Third\n4. Fourth",
+		},
 		"heads, styles, scripts, comments, and images without alt text disappear": {
 			`<!DOCTYPE html><html><head><title>Acme</title><style>p { color: red; }</style></head>` +
 				`<body><!-- hidden --><script>alert(1)</script><img src="a.png"><img src="b.png" alt="Logo"><p>Shown</p></body></html>`,
