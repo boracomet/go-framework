@@ -92,8 +92,10 @@ func TestElapsedShowsTheTwoLargestUnitsFromAMinute(t *testing.T) {
 	for d, want := range map[time.Duration]string{
 		1500 * time.Microsecond:                                "1.5ms",
 		999 * time.Millisecond:                                 "999.0ms",
+		999960 * time.Microsecond:                              "1.00s",
 		1250 * time.Millisecond:                                "1.25s",
 		59*time.Second + 990*time.Millisecond:                  "59.99s",
+		59*time.Second + 996*time.Millisecond:                  "1m",
 		time.Minute:                                            "1m",
 		time.Minute + 5*time.Second + 900*time.Millisecond:     "1m 5s",
 		3*time.Minute + 400*time.Millisecond:                   "3m",

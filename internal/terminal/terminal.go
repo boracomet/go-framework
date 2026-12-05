@@ -6,6 +6,7 @@ package terminal
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"regexp"
 	"strings"
@@ -133,12 +134,15 @@ func Bold(text string, colors Colors) string {
 // minute up as its two largest units, leaving out a second unit of zero:
 // 1m 5s, 3m, 2h 15m, or 4d 6h.
 func Elapsed(d time.Duration) string {
-	switch {
-	case d < time.Second:
-		return fmt.Sprintf("%.1fms", float64(d.Microseconds())/1000)
-	case d < time.Minute:
-		return fmt.Sprintf("%.2fs", d.Seconds())
+	// Round to the printed precision before choosing the unit, so 999.96ms
+	// shows as 1.00s rather than 1000.0ms, and 59.996s as 1m.
+	if ms := float64(d.Microseconds()) / 1000; math.Round(ms*10) < 10_000 {
+		return fmt.Sprintf("%.1fms", ms)
 	}
+	if s := d.Seconds(); math.Round(s*100) < 6_000 {
+		return fmt.Sprintf("%.2fs", s)
+	}
+	d = max(d, time.Minute)
 
 	units := []struct {
 		size time.Duration
